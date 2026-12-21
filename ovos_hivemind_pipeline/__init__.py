@@ -12,6 +12,9 @@ from ovos_workshop.app import OVOSAbstractApplication
 from ovos_hivemind_pipeline.version import VERSION_MAJOR, VERSION_MINOR, VERSION_BUILD
 
 
+#: the message names hivemind-core may speak with: the legacy one and the spec name
+SPEAK_MESSAGES = ("speak", "ovos.utterance.speak")
+
 class HiveMindPipeline(PipelinePlugin, OVOSAbstractApplication):
     """
     A pipeline plugin that forwards utterances to a HiveMind client for intent handling.
@@ -48,7 +51,7 @@ class HiveMindPipeline(PipelinePlugin, OVOSAbstractApplication):
         self.hm.run_in_thread()
 
         if not self.slave_mode:
-            self.hm.on_mycroft("speak", self.on_speak)
+            self.listen_for_speech()
 
     @property
     def slave_mode(self) -> bool:
@@ -79,6 +82,14 @@ class HiveMindPipeline(PipelinePlugin, OVOSAbstractApplication):
             True if confirmation is enabled, False otherwise.
         """
         return self.config.get("confirmation", True)
+
+    def listen_for_speech(self) -> None:
+        """
+        Re-emit speech from hivemind-core locally, under both message names:
+        the legacy `speak` and the spec name `ovos.utterance.speak`.
+        """
+        for msg_type in SPEAK_MESSAGES:
+            self.hm.on_mycroft(msg_type, self.on_speak)
 
     def on_speak(self, message: Message) -> None:
         """
