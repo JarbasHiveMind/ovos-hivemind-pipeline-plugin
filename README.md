@@ -93,8 +93,9 @@ forward the utterance to the hub.
 
 The hub processes the utterance and, depending on `slave_mode`:
 
-- **slave_mode disabled (default)**: the hub's `speak` messages are forwarded back via
-  the HiveMind WebSocket and re-emitted on the local OVOS bus by `on_speak`.
+- **slave_mode disabled (default)**: hivemind-core's `speak` messages (legacy `speak` or the
+  spec name `ovos.utterance.speak`) are forwarded back via the HiveMind WebSocket and
+  re-emitted on the local OVOS bus by `on_speak`.
 - **slave_mode enabled**: the hub has direct bus access and handles TTS itself.
 
 ## Slave mode

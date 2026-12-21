@@ -77,3 +77,12 @@ def test_on_speak_reemits_utterance_locally(pipeline):
     """In non-slave mode the plugin re-emits HiveMind speak messages locally."""
     pipeline.on_speak(Message("speak", {"utterance": "the answer is 42"}))
     assert "the answer is 42" in pipeline.spoken
+
+
+def test_listens_for_both_speak_names(pipeline):
+    """Speech from hivemind-core is re-emitted whichever name it uses."""
+    pipeline.listen_for_speech()
+    assert set(pipeline.hm.mycroft_handlers) == {"speak", "ovos.utterance.speak"}
+    handler = pipeline.hm.mycroft_handlers["ovos.utterance.speak"]
+    handler(Message("ovos.utterance.speak", {"utterance": "it is 18:30"}))
+    assert "it is 18:30" in pipeline.spoken
