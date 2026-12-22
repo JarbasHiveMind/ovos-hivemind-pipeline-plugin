@@ -9,7 +9,14 @@ readme = "README.md"
 authors = [{ name = "jarbasAI", email = "jarbasai@mailfence.com" }]
 license = "Apache-2.0"
 requires-python = ">=3.10"
-dynamic = ["version", "dependencies"]
+dynamic = ["version"]
+dependencies = [
+    "ovos-utils>=0.0.28",
+    "ovos_workshop>=0.0.11",
+    "ovos-plugin-manager>=0.0.26",
+    "ovos-translate-server-plugin",
+    "hivemind_bus_client>=1.2.11a2",
+]
 
 [project.urls]
 Homepage = "https://github.com/JarbasHiveMind/ovos-hivemind-pipeline-plugin"
@@ -19,7 +26,7 @@ test = [
     "pytest",
     # hivescope drives the e2e suite (in-process HiveMind topology simulator);
     # hivemind-core supplies the real master-side listener protocol it wires up.
-    "hivescope>=0.5.0a2",
+    "hivescope>=0.8.6a1",
     "hivemind-core>=4.6.0a1",
 ]
 # Alias so gh-automations' `pip install -e ".[dev]"` first-attempt path
@@ -27,7 +34,7 @@ test = [
 # `pip install test` literal branch.
 dev = [
     "pytest",
-    "hivescope>=0.5.0a2",
+    "hivescope>=0.8.6a1",
     "hivemind-core>=4.6.0a1",
 ]
 
@@ -40,7 +47,6 @@ include-package-data = true
 
 [tool.setuptools.dynamic]
 version = { attr = "ovos_hivemind_pipeline.version.__version__" }
-dependencies = { file = ["requirements.txt"] }
 
 [tool.pytest.ini_options]
 # tests/ on the path so unit + e2e modules share tests/conftest.py helpers

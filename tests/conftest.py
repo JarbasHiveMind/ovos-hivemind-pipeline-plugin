@@ -1,4 +1,5 @@
 """Shared fixtures for the ovos-hivemind-pipeline-plugin test suite."""
+from threading import Event
 from typing import List, Optional
 
 import pytest
@@ -23,6 +24,8 @@ class HiveMindStub:
         self.emitted: List = []
         self._forward = forward
         self.mycroft_handlers = {}
+        self.handshake_event = Event()
+        self.handshake_event.set()
 
     def emit_mycroft(self, message) -> None:
         self.emitted.append(message)
@@ -39,7 +42,7 @@ def build_pipeline(config: Optional[dict] = None,
     """Construct a ``HiveMindPipeline`` without running its real ``__init__``.
 
     The production ``__init__`` constructs a real ``HiveMessageBusClient`` from
-    a NodeIdentity file and calls ``run_in_thread`` (which opens a websocket),
+    a NodeIdentity file and connects it (which opens a websocket),
     so we build the instance bare and wire only the attributes the ``match`` /
     ``ask_hivemind`` / ``on_speak`` code paths actually touch. This keeps the
     real plugin logic under test while swapping the transport.
