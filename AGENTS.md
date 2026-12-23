@@ -63,12 +63,12 @@ architecture docs (spec).
 - **Floor pins only** (`>=X.Y.Za1`), bumped when a feature or fix is actually
   needed — with a one-line comment saying why. No upper caps unless a
   specific released version is genuinely broken (say which and why).
-  `requirements.txt` presently pins several deps unversioned
-  (`ovos-translate-server-plugin`) or with only a floor; treat that as the
+  `pyproject.toml` presently lists one dep unversioned
+  (`ovos-translate-server-plugin`) and the others with only a floor; treat that as the
   baseline to preserve, not to weaken further.
 - **No lockfiles, ever.** Target the latest alphas (`--prerelease=allow`).
-- Version and dependency list are dynamic in `pyproject.toml`
-  (`attr: ovos_hivemind_pipeline.version.__version__`, `requirements.txt`).
+- Dependencies are listed in `pyproject.toml`. The version is dynamic
+  (`attr: ovos_hivemind_pipeline.version.__version__`).
   Never install from git — depend on a published PyPI alpha.
 - Apache-2.0. Do not add GPL/AGPL dependencies.
 

@@ -1,5 +1,5 @@
 from os.path import dirname
-from threading import Thread
+from threading import Event, Thread
 from typing import Dict, Optional, List, Union
 
 from hivemind_bus_client import HiveMessageBusClient
@@ -54,6 +54,7 @@ class HiveMindPipeline(PipelinePlugin, OVOSAbstractApplication):
         if not self.slave_mode:
             self.listen_for_speech()
 
+        self._shutting_down = Event()
         # connect() waits for the handshake, and ovos-core must not
         Thread(target=self.connect_hivemind, daemon=True).start()
 
@@ -74,6 +75,9 @@ class HiveMindPipeline(PipelinePlugin, OVOSAbstractApplication):
             LOG.error(str(e))
         except RuntimeError:
             LOG.warning("hivemind-core did not answer yet, the client keeps trying")
+        # connect() restarts a client that shutdown() closed before it ran
+        if self._shutting_down.is_set():
+            self.hm.close()
 
     @property
     def slave_mode(self) -> bool:
@@ -178,5 +182,6 @@ class HiveMindPipeline(PipelinePlugin, OVOSAbstractApplication):
         """
         Perform plugin shutdown logic and cleanup events.
         """
+        self._shutting_down.set()
         self.default_shutdown() # from OVOSAbstractApplication
         self.hm.close()

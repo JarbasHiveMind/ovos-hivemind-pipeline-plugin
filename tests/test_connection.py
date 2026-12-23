@@ -5,6 +5,7 @@ contact and refuses that client with another key.
 """
 import socket
 import time
+from threading import Event
 
 import pytest
 import websockets.asyncio.server
@@ -166,3 +167,51 @@ def test_a_server_that_starts_later_is_found(port, config_home):
             server.stop()
     finally:
         device.stage.shutdown()
+
+
+@pytest.fixture(params=["up", "down", "silent"])
+def any_server(request, port, config_home):
+    """A server that answers, no server, or one that accepts TCP and is mute."""
+    mute = None
+    server = None
+    if request.param == "up":
+        server = Server()
+    elif request.param == "silent":
+        mute = socket.socket()
+        mute.bind(("127.0.0.1", port))
+        mute.listen()
+    _provision(config_home / APP / "_identity.json", port)
+    yield
+    if server:
+        server.stop()
+    if mute:
+        mute.close()
+
+
+def test_shutdown_during_the_connect_stops_the_client(any_server, monkeypatch):
+    shut_down, finished = Event(), Event()
+    connect = HiveMessageBusClient.connect
+    connect_hivemind = HiveMindPipeline.connect_hivemind
+
+    def late_connect(client, *args, **kwargs):
+        shut_down.wait(60)  # a slow start: shutdown() runs first
+        connect(client, *args, **kwargs)
+
+    def observed_connect_hivemind(stage):
+        connect_hivemind(stage)
+        finished.set()
+
+    monkeypatch.setattr(HiveMessageBusClient, "connect", late_connect)
+    monkeypatch.setattr(HiveMindPipeline, "connect_hivemind", observed_connect_hivemind)
+    device = Device()
+    client = device.stage.hm
+    try:
+        device.stage.shutdown()
+        shut_down.set()
+        _wait_for(finished.is_set, timeout=120)
+
+        assert not client.connected_event.is_set()
+        assert client._get_worker_thread() is None
+    finally:
+        shut_down.set()
+        client.close()

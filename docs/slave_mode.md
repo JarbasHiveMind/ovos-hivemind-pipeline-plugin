@@ -2,14 +2,18 @@
 
 ## What is slave mode?
 
-With `slave_mode: false` (default), this plugin sends utterances to the hub and
-receives `speak` messages back over the HiveMind WebSocket. The hub and the satellite
-are loosely coupled; the hub cannot push arbitrary messages to the local OVOS bus.
+With `slave_mode: false` (default), this plugin sends utterances to the server and
+receives `speak` messages back over the HiveMind WebSocket. The server cannot push
+messages to the local OVOS bus, because the client uses a private bus.
 
-With `slave_mode: true`, the plugin passes the local OVOS `MessageBusClient` to
-`HiveMessageBusClient(internal_bus=self.bus)`. The hub gains access to the internal
-OVOS bus — it receives every bus message for passive monitoring and can inject
-messages in both directions.
+With `slave_mode: true`, the plugin connects the client with
+`connect(bus=self.bus)`, where `self.bus` is the local OVOS bus. Then:
+
+- The server can inject any bus message into the local OVOS bus.
+- A local message whose `destination` names the server goes to the server.
+- A local `hive.send.upstream` message goes to the server.
+
+The server does not receive the other local bus messages.
 
 ## Bus message bridging
 
@@ -56,7 +60,7 @@ A device can simultaneously be:
   to a larger hub upstream.
 
 This allows multi-level mesh topologies where a mid-tier device aggregates a cluster
-of small satellites and escalates unknown queries to a powerful central hub.
+of small satellites and escalates unknown queries to a central server.
 
 See the
 [nested hives documentation](https://jarbashivemind.github.io/HiveMind-community-docs/15_nested/)
@@ -64,6 +68,6 @@ for protocol-level details.
 
 ## Security considerations
 
-Slave mode gives the hub broad access to the local bus. Only enable it for trusted
-hubs. Use TLS (`ssl: true` in `hivemind-core`'s network config) in production
+Slave mode lets the server inject any message into the local bus. Only enable it
+for trusted servers. Use TLS (`ssl: true` in `hivemind-core`'s network config) in production
 deployments.
