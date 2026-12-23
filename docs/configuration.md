@@ -69,20 +69,26 @@ Run this command first. It connects with the identity of the plugin:
 hivemind-client --app ovos-hivemind-pipeline-plugin test-identity
 ```
 
-The command tests the connection and the credentials. It does not test the agent or the permitted message types.
+The command tests the connection and the credentials. It does not test the agent or the permitted message types. A success report does not show that the server accepted the key of the device.
+
+The command also accepts every TLS certificate. When the command connects to a `wss://` server and the plugin does not, set `allow_selfsigned` to `true`, or give the server a certificate that the device trusts.
 
 | What you see | Cause | What to do |
 | :--- | :--- | :--- |
 | the `ovos-core` log shows `NodeIdentity not set` | no identity file has an access key and a password | write the identity, then restart `ovos-core` |
 | the device speaks the error dialog | the plugin has no session with the server | make sure that the server runs, then run `test-identity` |
 | the log shows `hivemind-core did not answer yet` | the server did not answer the first connection | start the server; the client keeps trying |
-| the log shows `HiveMind refused this identity` | the server does not accept the access key | correct the identity, then restart `ovos-core` |
+| the log shows `HiveMind refused this identity: invalid api key` | the server does not accept the access key | correct the identity, then restart `ovos-core` |
+| the log shows `HiveMind refused this identity: too many failed handshakes` | the password is wrong, or the device presents another key than before | correct the password, or reset the key on the server as described below the table, then restart `ovos-core` |
+| the log shows `HiveMind refused this identity: password below strength policy` | the password that the server holds for this client is too weak | add a client with `hivemind-core add-client` without `--password`, permit its message type, write the new identity, then restart `ovos-core` |
 | the log shows `Noise handshake FAILED (wrong password or tampered negotiation)` | the password is wrong | correct the identity, then restart `ovos-core` |
 | the confirmation, then silence | the server does not permit the message type, or it has no agent | run `hivemind-core allow-msg recognizer_loop:utterance <node id>` and read the server log |
 
 After a reinstall of the server, the client can refuse the key of the server. The log then shows `HiveMind connection refused`, and the client stops. Run `hivemind-client --app ovos-hivemind-pipeline-plugin forget-server`, then restart `ovos-core`. Do this only when you know that the server changed.
 
-When the device loses its key file, or presents another key with the same access key, the server refuses it. Run `hivemind-core reset-noise-pin <node id>` on the server. Do this only when you know that the device changed. A `set-identity` command does not change the key file.
+When the device loses its key file, or presents another key with the same access key, the server refuses it. After some refusals the client stops. Run `hivemind-core reset-noise-pin <node id>` on the server, then restart `ovos-core`. Do this only when you know that the device changed. A `set-identity` command does not change the key file.
+
+After repeated failed handshakes, the server refuses the access key for up to 60 seconds by default. Wait that long before you restart `ovos-core`.
 
 ---
 [Home](index.md) · [Pipeline integration →](pipeline-integration.md)
