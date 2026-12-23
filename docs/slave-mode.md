@@ -11,7 +11,7 @@ This page states what `slave_mode` changes and how to send messages between the 
 
 ## The setting
 
-With `slave_mode: false`, the client uses a private bus. The server cannot put messages on the local bus. The plugin only repeats the `speak` messages of the server.
+With `slave_mode: false`, the client uses a private bus. The server cannot put messages on the local bus. The plugin only repeats the `speak` and `ovos.utterance.speak` messages of the server.
 
 With `slave_mode: true`, the client uses the local OpenVoiceOS bus:
 
@@ -57,7 +57,7 @@ bus.emit(Message("hive.send.downstream", {
 
 ## A server below another server
 
-A hivemind-core server can connect to a server above it. Set the `upstream` block in the `server.json` of the lower server. That connection is part of hivemind-core and does not use this plugin.
+A hivemind-core server can connect to a server above it. In the `server.json` of the lower server, set the `upstream` block: `enabled` to `true`, `host`, `port`, and the `key` and `password` that `hivemind-core add-client` prints on the server above it. That connection is part of hivemind-core and does not use this plugin.
 
 ---
 [← Pipeline integration](pipeline-integration.md) · [Home](index.md)

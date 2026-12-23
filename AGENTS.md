@@ -23,7 +23,8 @@ uv venv && uv pip install --python .venv/bin/python --prerelease=allow -e ".[tes
 ## Rules
 
 - `__init__` does not wait for the server. The connection runs in its own thread.
-- With `slave_mode` off, connect the client to its private bus. With the device bus, the utterance comes back.
+- Never give the device bus to the client as `internal_bus`. The client repeats each sent message there, and `ovos-core` would handle the utterance again.
+- `connect(bus=...)` selects where the messages of the server go: the device bus with `slave_mode` on, the private bus of the client with `slave_mode` off.
 - Send an utterance only after the handshake. Before it, the utterance would leave in clear text.
 - A test of the connection uses a real server, not a client that the test wires by hand.
 - `match()` always returns a match. A condition there changes what the stage is for.

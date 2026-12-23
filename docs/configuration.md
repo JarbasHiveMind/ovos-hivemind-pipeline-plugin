@@ -76,12 +76,13 @@ The command tests the connection and the credentials. It does not test the agent
 | the `ovos-core` log shows `NodeIdentity not set` | no identity file has an access key and a password | write the identity, then restart `ovos-core` |
 | the device speaks the error dialog | the plugin has no session with the server | make sure that the server runs, then run `test-identity` |
 | the log shows `hivemind-core did not answer yet` | the server did not answer the first connection | start the server; the client keeps trying |
-| the log shows `HiveMind refused this identity` | the server refused the credentials | correct the identity, then restart `ovos-core` |
+| the log shows `HiveMind refused this identity` | the server does not accept the access key | correct the identity, then restart `ovos-core` |
+| the log shows `Noise handshake FAILED (wrong password or tampered negotiation)` | the password is wrong | correct the identity, then restart `ovos-core` |
 | the confirmation, then silence | the server does not permit the message type, or it has no agent | run `hivemind-core allow-msg recognizer_loop:utterance <node id>` and read the server log |
 
-After a reinstall of the server, the client can refuse the key of the server. Then run `hivemind-client --app ovos-hivemind-pipeline-plugin forget-server`. Do this only when you know that the server changed.
+After a reinstall of the server, the client can refuse the key of the server. The log then shows `HiveMind connection refused`, and the client stops. Run `hivemind-client --app ovos-hivemind-pipeline-plugin forget-server`, then restart `ovos-core`. Do this only when you know that the server changed.
 
-After a new identity on the device, run `hivemind-core reset-noise-pin <node id>` on the server.
+When the device loses its key file, or presents another key with the same access key, the server refuses it. Run `hivemind-core reset-noise-pin <node id>` on the server. Do this only when you know that the device changed. A `set-identity` command does not change the key file.
 
 ---
 [Home](index.md) · [Pipeline integration →](pipeline-integration.md)
