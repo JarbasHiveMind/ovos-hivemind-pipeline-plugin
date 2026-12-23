@@ -1,34 +1,52 @@
 # Configuration
 <!-- agent-hint
-covers: the identity file, the pipeline order and the settings
-source: ovos_hivemind_pipeline/__init__.py:HiveMindPipeline.__init__
+covers: the identity, the pipeline order, the settings and the failures
+source: ovos_hivemind_pipeline/__init__.py:HiveMindPipeline
 generated: no
 verify: python3 -c 'import re,json,pathlib;t=pathlib.Path("docs/configuration.md").read_text();[json.loads(b) for b in re.findall(r"^```json\n(.*?)^```",t,re.S|re.M)];[compile(b,"x","exec") for b in re.findall(r"^```python\n(.*?)^```",t,re.S|re.M)]' && grep -q 'allow_selfsigned' ovos_hivemind_pipeline/__init__.py
 see: pipeline-integration.md
 -->
 
-This page sets the server, the place of the stage and its settings.
+This page sets the server connection, the place of the stage and its settings.
 
 ## Identity
 
-The host, port, access key, password and site id come from `~/.config/hivemind/_identity.json`. Write it with `hivemind-client --shared set-identity`, as in the [README](../README.md#setup). Without `--shared`, the command does not create this file. With no identity, the plugin cannot load: the client raises `NodeIdentity not set`.
+The plugin reads the server address, port, access key, password and site id from its identity file:
 
-## Pipeline and settings
+```text
+~/.config/hivemind/ovos-hivemind-pipeline-plugin/_identity.json
+```
 
-The stage matches every utterance, so put it last. The settings are in `mycroft.conf`, under `intents`:
+`XDG_CONFIG_HOME` replaces `~/.config` when you set it. Write the file with `hivemind-client`:
+
+```bash
+hivemind-client --app ovos-hivemind-pipeline-plugin set-identity \
+    --key <access key> --password <password> \
+    --host ws://<server address> --port 5678 --siteid kitchen
+```
+
+When this file does not exist, the plugin reads the shared file `~/.config/hivemind/_identity.json` and logs a warning. With no identity in either file, the plugin does not load.
+
+The first connection creates a key file next to the identity file. hivemind-core stores the public key of the client at that time. It refuses the same access key with another key. Give the plugin its own access key, and do not reuse the key of a satellite.
+
+## Pipeline order
+
+The stage matches every utterance that reaches it. A stage after it never runs. Put it after each stage that must try first. A stage before it that answers every utterance keeps the utterances from this stage.
+
+The entry point name is `ovos-hivemind-pipeline-plugin`. Use this name in the `pipeline` list and as the key of the settings.
+
+## Settings
+
+The settings are in `mycroft.conf`, under `intents`:
 
 ```json
 {
   "intents": {
-    "pipeline": [
-      "ovos-adapt-pipeline-plugin-high",
-      "ovos-padatious-pipeline-plugin-high",
-      "ovos-fallback-pipeline-plugin-high",
-      "ovos-hivemind-pipeline-plugin"
-    ],
     "ovos-hivemind-pipeline-plugin": {
       "name": "Hive Mind",
-      "confirmation": true
+      "confirmation": true,
+      "slave_mode": false,
+      "allow_selfsigned": false
     }
   }
 }
@@ -36,12 +54,34 @@ The stage matches every utterance, so put it last. The settings are in `mycroft.
 
 | Key | Default | Effect |
 | :--- | :--- | :--- |
-| `name` | `Hive Mind` | name in the spoken dialogs |
-| `confirmation` | `true` | speak a sentence before the utterance is sent |
-| `slave_mode` | `false` | share the local bus with the server ([Slave mode](slave-mode.md)) |
-| `allow_selfsigned` | `false` | accept a self-signed TLS certificate |
+| `name` | `Hive Mind` | the name in the spoken dialogs |
+| `confirmation` | `true` | the device speaks a sentence before it sends the utterance |
+| `slave_mode` | `false` | the client uses the local bus ([Slave mode](slave-mode.md)) |
+| `allow_selfsigned` | `false` | with `true`, the client does not check the TLS certificate of a `wss://` server |
 
 The dialogs are in `ovos_hivemind_pipeline/locale/`, one folder for each language.
 
+## When the device gets no answer
+
+Run this command first. It connects with the identity of the plugin:
+
+```bash
+hivemind-client --app ovos-hivemind-pipeline-plugin test-identity
+```
+
+The command tests the connection and the credentials. It does not test the agent or the permitted message types.
+
+| What you see | Cause | What to do |
+| :--- | :--- | :--- |
+| the `ovos-core` log shows `NodeIdentity not set` | no identity file has an access key and a password | write the identity, then restart `ovos-core` |
+| the device speaks the error dialog | the plugin has no session with the server | make sure that the server runs, then run `test-identity` |
+| the log shows `hivemind-core did not answer yet` | the server did not answer the first connection | start the server; the client keeps trying |
+| the log shows `HiveMind refused this identity` | the server refused the credentials | correct the identity, then restart `ovos-core` |
+| the confirmation, then silence | the server does not permit the message type, or it has no agent | run `hivemind-core allow-msg recognizer_loop:utterance <node id>` and read the server log |
+
+After a reinstall of the server, the client can refuse the key of the server. Then run `hivemind-client --app ovos-hivemind-pipeline-plugin forget-server`. Do this only when you know that the server changed.
+
+After a new identity on the device, run `hivemind-core reset-noise-pin <node id>` on the server.
+
 ---
-[← Index](index.md) · [Home](index.md) · [Pipeline integration →](pipeline-integration.md)
+[Home](index.md) · [Pipeline integration →](pipeline-integration.md)
