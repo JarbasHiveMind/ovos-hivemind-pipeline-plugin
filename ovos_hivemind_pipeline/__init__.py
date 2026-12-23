@@ -1,12 +1,15 @@
 from os.path import dirname
+from threading import Event, Thread
 from typing import Dict, Optional, List, Union
 
 from hivemind_bus_client import HiveMessageBusClient
+from hivemind_bus_client.identity import NodeIdentity
 from ovos_bus_client.client import MessageBusClient
 from ovos_bus_client.message import Message
 from ovos_plugin_manager.templates.pipeline import PipelinePlugin, IntentHandlerMatch
 from ovos_utils.fakebus import FakeBus
 from ovos_utils.lang import standardize_lang_tag
+from ovos_utils.log import LOG
 from ovos_workshop.app import OVOSAbstractApplication
 
 from ovos_hivemind_pipeline.version import VERSION_MAJOR, VERSION_MINOR, VERSION_BUILD
@@ -40,18 +43,41 @@ class HiveMindPipeline(PipelinePlugin, OVOSAbstractApplication):
 
         self.add_event("hivemind:ask", self.ask_hivemind)
 
-        # values are taken from the NodeIdentity file
-        # set via 'hivemind-client set-identity'
+        # values are taken from the NodeIdentity file, set via
+        # 'hivemind-client --app ovos-hivemind-pipeline-plugin set-identity'
         self.hm = HiveMessageBusClient(
             share_bus=self.slave_mode,
             useragent=f"{self.skill_id}-{VERSION_MAJOR}.{VERSION_MINOR}.{VERSION_BUILD}",
             self_signed=self.config.get("allow_selfsigned", False),
-            internal_bus=self.bus if self.slave_mode else None
+            identity=NodeIdentity(app_name=self.skill_id)
         )
-        self.hm.run_in_thread()
-
         if not self.slave_mode:
             self.listen_for_speech()
+
+        self._shutting_down = Event()
+        # connect() waits for the handshake, and ovos-core must not
+        Thread(target=self.connect_hivemind, daemon=True).start()
+
+    def connect_hivemind(self) -> None:
+        """
+        Open the connection to hivemind-core.
+
+        This waits for one handshake. The client then keeps trying in its own
+        thread, so a server that starts later is found.
+        """
+        # The client repeats on its internal bus each message that it sends.
+        # In slave mode the server uses the device bus, but the internal bus
+        # stays private, or ovos-core would handle the utterance again.
+        bus = self.bus if self.slave_mode else self.hm.internal_bus
+        try:
+            self.hm.connect(bus=bus, handshake_max_retries=0)
+        except ConnectionRefusedError as e:
+            LOG.error(str(e))
+        except RuntimeError:
+            LOG.warning("hivemind-core did not answer yet, the client keeps trying")
+        # connect() restarts a client that shutdown() closed before it ran
+        if self._shutting_down.is_set():
+            self.hm.close()
 
     @property
     def slave_mode(self) -> bool:
@@ -114,6 +140,9 @@ class HiveMindPipeline(PipelinePlugin, OVOSAbstractApplication):
             self.speak_dialog("asking", data={"name": self.ai_name})
 
         try:
+            if not self.hm.handshake_event.is_set():
+                # before the handshake the utterance would leave in clear text
+                raise ConnectionError("no session with hivemind-core")
             self.hm.emit_mycroft(
                 message.reply("recognizer_loop:utterance", {
                     "utterances": [message.data["utterance"]],
@@ -153,4 +182,6 @@ class HiveMindPipeline(PipelinePlugin, OVOSAbstractApplication):
         """
         Perform plugin shutdown logic and cleanup events.
         """
+        self._shutting_down.set()
         self.default_shutdown() # from OVOSAbstractApplication
+        self.hm.close()
