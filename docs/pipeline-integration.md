@@ -42,7 +42,7 @@ With `slave_mode` off, the plugin keeps only the text of the answer. It does not
 
 The stage sends only after the handshake with the server is complete. With no session, or when the send raises an error, the device speaks `hivemind_error.dialog`.
 
-The plugin does not wait for the answer and sets no time limit. When the server sends no `speak` message, the device says nothing more.
+The plugin does not wait for the answer and sets no time limit. When the server sends no `speak` or `ovos.utterance.speak` message, the device says nothing more.
 
 With `slave_mode` on, the client puts the messages of the server on the local bus. See [Slave mode](slave-mode.md).
 
