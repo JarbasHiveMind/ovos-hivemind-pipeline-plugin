@@ -168,7 +168,6 @@ def test_slave_mode_answers(server, port, config_home):
     _start_and_ask(slave_mode=True)
 
 
-@pytest.mark.xfail(strict=True, reason="the documented payload is a string, which the client refuses")
 @pytest.mark.parametrize("example", BUS_EXAMPLES)
 def test_a_documented_bus_example_arrives(example, server, port, config_home):
     _provision(config_home / APP / "_identity.json", port)
@@ -179,10 +178,8 @@ def test_a_documented_bus_example_arrives(example, server, port, config_home):
         device.spoken.clear()
 
         upstream = "hive.send.upstream" in example
-        some_message = (Message("recognizer_loop:utterance", {"utterances": ["hello"], "lang": "en-US"})
-                        if upstream else Message("speak", {"utterance": "hello"}))
         exec(example.replace('"<peer id>"', "peer"), {
-            "Message": Message, "some_message": some_message, "peer": server.peer,
+            "Message": Message, "peer": server.peer,
             "bus": device.bus if upstream else server.bus})
 
         _wait_for(lambda: device.spoken, timeout=10)
