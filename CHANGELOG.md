@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.1.2a1](https://github.com/JarbasHiveMind/ovos-hivemind-pipeline-plugin/tree/0.1.2a1) (2026-12-23)
+
+[Full Changelog](https://github.com/JarbasHiveMind/ovos-hivemind-pipeline-plugin/compare/0.1.1a8...0.1.2a1)
+
+**Merged pull requests:**
+
+- fix: complete the connection to hivemind-core, with an identity of its own [\#37](https://github.com/JarbasHiveMind/ovos-hivemind-pipeline-plugin/pull/37) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+- feat: re-emit ovos.utterance.speak from hivemind-core, not only speak [\#35](https://github.com/JarbasHiveMind/ovos-hivemind-pipeline-plugin/pull/35) ([andlo](https://github.com/andlo))
+
 ## [0.1.1a8](https://github.com/JarbasHiveMind/ovos-hivemind-pipeline-plugin/tree/0.1.1a8) (2026-11-27)
 
 [Full Changelog](https://github.com/JarbasHiveMind/ovos-hivemind-pipeline-plugin/compare/0.1.1a7...0.1.1a8)
