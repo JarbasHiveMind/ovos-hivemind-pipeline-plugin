@@ -25,9 +25,13 @@ Any OVOS component on the satellite can push a message to the hub by emitting
 ```python
 bus.emit(Message("hive.send.upstream", {
     "msg_type": "bus",
-    "payload": some_message.serialize()
+    "payload": {"type": "recognizer_loop:utterance", "data": {"utterances": ["hello"], "lang": "en-US"}, "context": {}}
 }))
 ```
+
+For `"msg_type": "bus"`, `payload` is a dict with `type`, `data` and `context`. With a serialized string or a `Message` object, the handler raises `MalformedWirePayload` and nothing is sent.
+
+hivemind-core refuses a message type that the client is not allowed to send, and the satellite bus gets `hive.policy.denied`. To allow this type, run `hivemind-core allow-msg recognizer_loop:utterance <ID>` on the server. `hivemind-core list-clients` shows the ID.
 
 ### Hub → satellite (downstream)
 
@@ -36,10 +40,12 @@ From the hub side, push a message to the satellite via `hive.send.downstream`. T
 ```python
 bus.emit(Message("hive.send.downstream", {
     "msg_type": "bus",
-    "payload": some_message.serialize(),
+    "payload": {"type": "speak", "data": {"utterance": "hello"}, "context": {}},
     "peer": "<peer id>"
 }))
 ```
+
+The `payload` of a `bus` message is a dict here too, not a serialized string or a `Message` object.
 
 The `peer` value is the peer id of one connected satellite (`HiveMindClientConnection.peer` in hivemind-core). The id is `name::session_id`. If two connections share one access key and ask for the same id, hivemind-core adds a `::<8 hex>` suffix to the second id. A `bus` message is sent only when `peer` is set:
 
