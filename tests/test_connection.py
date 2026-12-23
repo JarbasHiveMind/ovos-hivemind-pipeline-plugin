@@ -3,8 +3,10 @@
 The server listens on a loopback port. It pins the key of a client on first
 contact and refuses that client with another key.
 """
+import re
 import socket
 import time
+from pathlib import Path
 from threading import Event
 
 import pytest
@@ -21,6 +23,15 @@ from ovos_hivemind_pipeline import HiveMindPipeline
 APP = "ovos-hivemind-pipeline-plugin"
 KEY = "pipeline-access-key"
 PASSWORD = "pinned-horse-battery-staple-92"
+
+ROOT = Path(__file__).parent.parent
+#: each documented example that sends a HiveMessage through a bus
+BUS_EXAMPLES = [
+    pytest.param(block, id=f"{page.name}-{direction}")
+    for page in [ROOT / "README.md", *sorted((ROOT / "docs").glob("*.md"))]
+    for block in re.findall(r"^```python\n(.*?)^```", page.read_text(encoding="utf-8"), re.S | re.M)
+    for direction in re.findall(r"hive\.send\.(\w+)", block)
+]
 
 
 class Device:
@@ -65,13 +76,19 @@ class Server:
     """A real hivemind-core whose agent repeats each utterance."""
 
     def __init__(self):
+        self.peer = None  # the peer id of the last satellite that spoke
         self._builder = TopologyBuilder()
-        master = self._builder.add_master("M0", use_loopback=True)
+        self._master = master = self._builder.add_master("M0", use_loopback=True)
+        self.bus = master.agent_protocol.bus
         master.register_satellite(KEY, password=PASSWORD,
                                   allowed_types=["recognizer_loop:utterance"])
-        master.agent_protocol.bus.on("recognizer_loop:utterance", lambda m: master.emit_on_bus(
-            m.reply("speak", {"utterance": "you said " + m.data["utterances"][0]})))
+        self.bus.on("recognizer_loop:utterance", self._answer)
         self._builder.start_all()
+
+    def _answer(self, message):
+        self.peer = message.context["source"]
+        self._master.emit_on_bus(message.reply(
+            "speak", {"utterance": "you said " + message.data["utterances"][0]}))
 
     def stop(self):
         self._builder.stop_all()
@@ -149,6 +166,29 @@ def test_an_installation_with_only_the_shared_file_keeps_its_key(server, port, c
 def test_slave_mode_answers(server, port, config_home):
     _provision(config_home / APP / "_identity.json", port)
     _start_and_ask(slave_mode=True)
+
+
+@pytest.mark.xfail(strict=True, reason="the documented payload is a string, which the client refuses")
+@pytest.mark.parametrize("example", BUS_EXAMPLES)
+def test_a_documented_bus_example_arrives(example, server, port, config_home):
+    _provision(config_home / APP / "_identity.json", port)
+    device = Device(slave_mode=True)
+    try:
+        _wait_for(device.stage.hm.handshake_event.is_set)
+        device.ask("who is there")  # the server learns the peer id
+        device.spoken.clear()
+
+        upstream = "hive.send.upstream" in example
+        some_message = (Message("recognizer_loop:utterance", {"utterances": ["hello"], "lang": "en-US"})
+                        if upstream else Message("speak", {"utterance": "hello"}))
+        exec(example.replace('"<peer id>"', "peer"), {
+            "Message": Message, "some_message": some_message, "peer": server.peer,
+            "bus": device.bus if upstream else server.bus})
+
+        _wait_for(lambda: device.spoken, timeout=10)
+        assert device.spoken == ["you said hello" if upstream else "hello"]
+    finally:
+        device.stage.shutdown()
 
 
 def test_a_server_that_starts_later_is_found(port, config_home):
